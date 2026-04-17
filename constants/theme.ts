@@ -27,6 +27,14 @@ export const Colors = {
   },
 };
 
+export const InstitutionalColors = {
+  primary: '#1a2744',
+  background: '#f8f8f8',
+  card: '#FFFFFF',
+  textOnDark: '#FFFFFF',
+  icon: '#1a2744',
+};
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
