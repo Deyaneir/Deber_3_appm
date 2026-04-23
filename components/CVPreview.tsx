@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CVData } from "../types/cv.types";
 
 interface CVPreviewProps {
@@ -7,7 +7,7 @@ interface CVPreviewProps {
 }
 
 export const CVPreview: React.FC<CVPreviewProps> = ({ cvData }) => {
-   const { personalInfo, experiences, education } = cvData;
+   const { personalInfo, experiences, education, skills } = cvData;
 
    return (
       <ScrollView style={styles.container}>
@@ -76,10 +76,24 @@ export const CVPreview: React.FC<CVPreviewProps> = ({ cvData }) => {
                </View>
             )}
 
+            {/* Habilidades técnicas */}
+            {skills.length > 0 && (
+               <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>HABILIDADES TÉCNICAS</Text>
+                  {skills.map((skill) => (
+                     <View key={skill.id} style={styles.item}>
+                        <Text style={styles.itemTitle}>{skill.name}</Text>
+                        <Text style={styles.itemDate}>{skill.level}</Text>
+                     </View>
+                  ))}
+               </View>
+            )}
+
             {/* Mensaje si no hay datos */}
             {!personalInfo.fullName &&
                experiences.length === 0 &&
-               education.length === 0 && (
+               education.length === 0 &&
+               skills.length === 0 && (
                   <View style={styles.emptyState}>
                      <Text style={styles.emptyText}>
                         No hay información para mostrar.{"\n"}

@@ -1,27 +1,54 @@
-import React from "react";
+import React, { useState } from "react";
 import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View
+    StyleSheet,
+    Text,
+    TextInput,
+    TextInputProps,
+    View
 } from "react-native";
 
 interface InputFieldProps extends TextInputProps {
   label: string;
-  error?:string;
+  error?: string;
+  blockDigits?: boolean;
+  blockDigitsMessage?: string;
 }
 
-export const InputField=({label,error,style,...rest}:InputFieldProps)=>{
+export const InputField = ({
+  label,
+  error,
+  blockDigits,
+  blockDigitsMessage = "No se permiten números",
+  style,
+  onChangeText,
+  ...rest
+}: InputFieldProps) => {
+  const [blockedDigitsError, setBlockedDigitsError] = useState("");
+
+  const handleChangeText = (value: string) => {
+    const nextValue = blockDigits ? value.replace(/\d/g, "") : value;
+
+    if (blockDigits && nextValue !== value) {
+      setBlockedDigitsError(blockDigitsMessage);
+    } else if (blockedDigitsError) {
+      setBlockedDigitsError("");
+    }
+
+    onChangeText?.(nextValue);
+  };
+
+  const displayError = error || blockedDigitsError;
+
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput 
-        style={[styles.input,error && styles.inputError,style]} 
+      <TextInput
+        style={[styles.input, displayError && styles.inputError, style]}
         placeholderTextColor="#999"
-        {...rest} 
-        />
-        {error && <Text style={styles.errorText}>{error}</Text>}
+        {...rest}
+        onChangeText={handleChangeText}
+      />
+      {displayError && <Text style={styles.errorText}>{displayError}</Text>}
     </View>
   );
 };

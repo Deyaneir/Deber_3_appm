@@ -1,32 +1,24 @@
-// Reemplazar los InputField de startDate y endDate por DatePicker
-// NO usar TextInput para fechas, usar TouchableOpacity que abre DateTimePicker
-// Al tocar el campo se abre el calendario nativo del celular
-// Mostrar la fecha seleccionada en formato dd/mm/yyyy
-// Usar useState para controlar showStartPicker y showEndPicker
-// Agregar un Switch para marcar endDate como "Actual"
-// Mantener React Hook Form Controller para los demás campos
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { useForm } from "@tanstack/react-form";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
 import {
-  Alert,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    Keyboard,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { InputField } from "../components/ImputField";
 import { NavigationButton } from "../components/NavigationButton";
 import { InstitutionalColors } from "../constants/theme";
 import { useCVContext } from "../context/CVContext";
 import { Experience } from "../types/cv.types";
+import { createTextValidator } from "../utils/validation";
 
 export default function ExperienceScreen() {
   const router = useRouter();
@@ -34,42 +26,43 @@ export default function ExperienceScreen() {
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
 
-  const {
-    control,
-    handleSubmit,
-    getValues,
-    reset,
-    formState: { errors },
-  } = useForm<Omit<Experience, "id">>({
-    mode: "onChange",
+  const todayAtMidnight = new Date();
+  todayAtMidnight.setHours(0, 0, 0, 0);
+  const yesterdayAtMidnight = new Date(todayAtMidnight);
+  yesterdayAtMidnight.setDate(yesterdayAtMidnight.getDate() - 1);
+
+  const form = useForm({
     defaultValues: {
       company: "",
       position: "",
       startDate: "",
       endDate: "",
       description: "",
+    } satisfies Omit<Experience, "id">,
+    onSubmit: async ({ value }) => {
+      if (form.state.errors && Object.keys(form.state.errors).length > 0) {
+        Alert.alert("Error", "Por favor corregir los datos");
+        return;
+      }
+
+      const newExperience: Experience = {
+        id: Date.now().toString(),
+        ...value,
+      };
+
+      addExperience(newExperience);
+
+      form.reset({
+        company: "",
+        position: "",
+        startDate: "",
+        endDate: "",
+        description: "",
+      });
+
+      Alert.alert("Éxito", "Experiencia agregada correctamente");
     },
   });
-
-  const handleAdd = (formData: Omit<Experience, "id">) => {
-    const newExperience: Experience = {
-      id: Date.now().toString(),
-      ...formData,
-    };
-
-    addExperience(newExperience);
-
-    // Limpiar formulario
-    reset({
-      company: "",
-      position: "",
-      startDate: "",
-      endDate: "",
-      description: "",
-    });
-
-    Alert.alert("Éxito", "Experiencia agregada correctamente");
-  };
 
   const handleDelete = (id: string) => {
     Alert.alert("Confirmar", "¿Estás seguro de eliminar esta experiencia?", [
@@ -102,6 +95,16 @@ export default function ExperienceScreen() {
     return new Date(year, month - 1, day);
   };
 
+  const getStartPickerValue = (currentValue: string) => {
+    const parsedDate = parseDate(currentValue);
+
+    if (parsedDate.getTime() >= todayAtMidnight.getTime()) {
+      return yesterdayAtMidnight;
+    }
+
+    return parsedDate;
+  };
+
   const openStartPicker = (
     currentValue: string,
     onChange: (value: string) => void
@@ -110,11 +113,16 @@ export default function ExperienceScreen() {
 
     if (Platform.OS === "android") {
       DateTimePickerAndroid.open({
-        value: parseDate(currentValue),
+        value: getStartPickerValue(currentValue),
         mode: "date",
         display: "calendar",
+        maximumDate: yesterdayAtMidnight,
         onChange: (event, selectedDate) => {
           if (event.type === "set" && selectedDate) {
+            if (selectedDate.getTime() >= todayAtMidnight.getTime()) {
+              return;
+            }
+
             onChange(formatDate(selectedDate));
           }
         },
@@ -136,6 +144,7 @@ export default function ExperienceScreen() {
         value: parseDate(currentValue),
         mode: "date",
         display: "calendar",
+        maximumDate: todayAtMidnight,
         onChange: (event, selectedDate) => {
           if (event.type === "set" && selectedDate) {
             onChange(formatDate(selectedDate));
@@ -147,6 +156,25 @@ export default function ExperienceScreen() {
 
     setShowEndPicker(true);
   };
+
+  const getError = (errors: unknown[]) => {
+    const first = errors?.[0];
+    return typeof first === "string" ? first : undefined;
+  };
+
+  const validateCompany = createTextValidator({
+    requiredMessage: "La empresa es obligatoria",
+    noDigitsMessage: "La empresa no debe contener números",
+  });
+
+  const validatePosition = createTextValidator({
+    requiredMessage: "El cargo es obligatorio",
+    noDigitsMessage: "El cargo no debe contener números",
+  });
+
+  const validateDescription = createTextValidator({
+    requiredMessage: "La descripción es obligatoria",
+  });
 
   return (
     <KeyboardAvoidingView
@@ -160,87 +188,107 @@ export default function ExperienceScreen() {
       >
         <Text style={styles.sectionTitle}>Agregar Nueva Experiencia</Text>
 
-        <Controller
-          control={control}
+        <form.Field
           name="company"
-          rules={{
-            required: "La empresa es obligatoria",
+          validators={{
+            onChange: validateCompany,
           }}
-          render={({ field: { onChange, onBlur, value } }) => (
+        >
+          {(field) => (
             <InputField
               label="Empresa *"
               placeholder="Nombre de la empresa"
-              value={value}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              error={errors.company?.message}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChangeText={field.handleChange}
+              blockDigits
+              blockDigitsMessage="La empresa no debe contener números"
+              error={getError(field.state.meta.errors)}
             />
           )}
-        />
+        </form.Field>
 
-        <Controller
-          control={control}
+        <form.Field
           name="position"
-          rules={{
-            required: "El cargo es obligatorio",
+          validators={{
+            onChange: validatePosition,
           }}
-          render={({ field: { onChange, onBlur, value } }) => (
+        >
+          {(field) => (
             <InputField
               label="Cargo *"
               placeholder="Tu posición"
-              value={value}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              error={errors.position?.message}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChangeText={field.handleChange}
+              blockDigits
+              blockDigitsMessage="El cargo no debe contener números"
+              error={getError(field.state.meta.errors)}
             />
           )}
-        />
+        </form.Field>
 
-        <Controller
-          control={control}
+        <form.Field
           name="startDate"
-          rules={{
-            required: "La fecha de inicio es obligatoria",
-            validate: (value) => {
-              if (!value) {
-                return true;
+          validators={{
+            onChangeListenTo: ["endDate"],
+            onChange: ({ value, fieldApi }) => {
+              if (!value?.trim()) {
+                return "La fecha de inicio es obligatoria";
               }
 
               const startDate = parseDate(value);
               const today = new Date();
-              const todayAtMidnight = new Date(
+              const todayMidnight = new Date(
                 today.getFullYear(),
                 today.getMonth(),
                 today.getDate()
               );
 
-              return (
-                startDate.getTime() !== todayAtMidnight.getTime() ||
-                "La fecha de inicio no puede ser la fecha actual"
-              );
+              if (startDate.getTime() >= todayMidnight.getTime()) {
+                return "La fecha de inicio debe ser anterior a la fecha actual";
+              }
+
+              const endDateValue = fieldApi.form.getFieldValue("endDate");
+              if (!endDateValue) {
+                return undefined;
+              }
+
+              const endDate = parseDate(endDateValue);
+              if (startDate.getTime() > endDate.getTime()) {
+                return "La fecha de inicio no puede ser mayor que la fecha fin";
+              }
+
+              return undefined;
             },
           }}
-          render={({ field: { onChange, onBlur, value } }) => (
+        >
+          {(field) => (
             <View style={styles.fieldContainer}>
               <Text style={styles.fieldLabel}>Fecha de Inicio *</Text>
               <TouchableOpacity
                 style={styles.dateInput}
-                onPress={() => openStartPicker(value, onChange)}
-                onBlur={onBlur}
+                onPress={() => openStartPicker(field.state.value, field.handleChange)}
+                onBlur={field.handleBlur}
               >
-                <Text style={value ? styles.dateText : styles.datePlaceholder}>
-                  {value || "Selecciona una fecha"}
+                <Text
+                  style={
+                    field.state.value ? styles.dateText : styles.datePlaceholder
+                  }
+                >
+                  {field.state.value || "Selecciona una fecha"}
                 </Text>
               </TouchableOpacity>
 
               {showStartPicker && Platform.OS === "ios" && (
                 <DateTimePicker
-                  value={parseDate(value)}
+                  value={getStartPickerValue(field.state.value)}
                   mode="date"
                   display="inline"
+                  maximumDate={yesterdayAtMidnight}
                   onChange={(_, selectedDate) => {
-                    if (selectedDate) {
-                      onChange(formatDate(selectedDate));
+                    if (selectedDate && selectedDate.getTime() < todayAtMidnight.getTime()) {
+                      field.handleChange(formatDate(selectedDate));
                     }
                   }}
                 />
@@ -255,58 +303,67 @@ export default function ExperienceScreen() {
                 </TouchableOpacity>
               )}
 
-              {errors.startDate?.message && (
-                <Text style={styles.errorText}>{errors.startDate.message}</Text>
+              {getError(field.state.meta.errors) && (
+                <Text style={styles.errorText}>{getError(field.state.meta.errors)}</Text>
               )}
             </View>
           )}
-        />
+        </form.Field>
 
-        <Controller
-          control={control}
+        <form.Field
           name="endDate"
-          rules={{
-            validate: (value) => {
+          validators={{
+            onChangeListenTo: ["startDate"],
+            onChange: ({ value, fieldApi }) => {
               if (!value) {
-                return true;
+                return undefined;
               }
 
-              const startDateValue = getValues("startDate");
+              const endDate = parseDate(value);
+              if (endDate.getTime() > todayAtMidnight.getTime()) {
+                return "La fecha fin no puede ser mayor que la fecha actual";
+              }
+
+              const startDateValue = fieldApi.form.getFieldValue("startDate");
               if (!startDateValue) {
-                return true;
+                return undefined;
               }
 
               const startDate = parseDate(startDateValue);
-              const endDate = parseDate(value);
 
-              return (
-                endDate.getTime() > startDate.getTime() ||
-                "La fecha fin debe ser mayor que la fecha inicio"
-              );
+              return endDate.getTime() > startDate.getTime()
+                ? undefined
+                : "La fecha fin debe ser mayor que la fecha inicio";
             },
           }}
-          render={({ field: { onChange, onBlur, value } }) => (
+        >
+          {(field) => (
             <View style={styles.fieldContainer}>
               <Text style={styles.fieldLabel}>Fecha de Fin</Text>
 
               <TouchableOpacity
                 style={styles.dateInput}
-                onPress={() => openEndPicker(value, onChange)}
-                onBlur={onBlur}
+                onPress={() => openEndPicker(field.state.value, field.handleChange)}
+                onBlur={field.handleBlur}
               >
-                <Text style={value ? styles.dateText : styles.datePlaceholder}>
-                  {value || "Selecciona una fecha"}
+                <Text
+                  style={
+                    field.state.value ? styles.dateText : styles.datePlaceholder
+                  }
+                >
+                  {field.state.value || "Selecciona una fecha"}
                 </Text>
               </TouchableOpacity>
 
               {showEndPicker && Platform.OS === "ios" && (
                 <DateTimePicker
-                  value={parseDate(value)}
+                  value={parseDate(field.state.value)}
                   mode="date"
                   display="inline"
+                  maximumDate={todayAtMidnight}
                   onChange={(_, selectedDate) => {
                     if (selectedDate) {
-                      onChange(formatDate(selectedDate));
+                      field.handleChange(formatDate(selectedDate));
                     }
                   }}
                 />
@@ -321,42 +378,35 @@ export default function ExperienceScreen() {
                 </TouchableOpacity>
               )}
 
-              {errors.endDate?.message && (
-                <Text style={styles.errorText}>{errors.endDate.message}</Text>
+              {getError(field.state.meta.errors) && (
+                <Text style={styles.errorText}>{getError(field.state.meta.errors)}</Text>
               )}
             </View>
           )}
-        />
+        </form.Field>
 
-        <Controller
-          control={control}
+        <form.Field
           name="description"
-          rules={{
-            required: "La descripción es obligatoria",
-            minLength: {
-              value: 10,
-              message: "La descripción debe tener al menos 10 caracteres",
-            },
+          validators={{
+            onChange: validateDescription,
           }}
-          render={({ field: { onChange, onBlur, value } }) => (
+        >
+          {(field) => (
             <InputField
-              label="Descripción"
+              label="Descripción *"
               placeholder="Describe tus responsabilidades y logros..."
-              value={value}
-              onBlur={onBlur}
-              onChangeText={onChange}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChangeText={field.handleChange}
               multiline
               numberOfLines={4}
               style={{ height: 100, textAlignVertical: "top" }}
-              error={errors.description?.message}
+              error={getError(field.state.meta.errors)}
             />
           )}
-        />
+        </form.Field>
 
-        <NavigationButton
-          title="Agregar Experiencia"
-          onPress={handleSubmit(handleAdd)}
-        />
+        <NavigationButton title="Agregar Experiencia" onPress={() => form.handleSubmit()} />
 
         {cvData.experiences.length > 0 && (
           <>

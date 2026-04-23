@@ -1,6 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { CVData, Education, Experience, PersonalInfo } from "../types/cv.types";
+import {
+    CVData,
+    Education,
+    Experience,
+    PersonalInfo,
+    Skill,
+} from "../types/cv.types";
 
 const STORAGE_KEY = "@cv-app:data";
 
@@ -14,6 +20,7 @@ const initialCVData: CVData = {
 	},
 	experiences: [],
 	education: [],
+	skills: [],
 };
 
 interface CVContextType {
@@ -25,6 +32,8 @@ interface CVContextType {
 	addEducation: (edu: Education) => void;
 	updateEducation: (id: string, edu: Education) => void;
 	deleteEducation: (id: string) => void;
+	addSkill: (skill: Skill) => void;
+	deleteSkill: (id: string) => void;
 }
 
 const CVContext = createContext<CVContextType | undefined>(undefined);
@@ -113,6 +122,20 @@ export const CVProvider = ({ children }: { children: ReactNode }) => {
 		}));
 	};
 
+	const addSkill = (skill: Skill) => {
+		setCVData((prev) => ({
+			...prev,
+			skills: [...prev.skills, skill],
+		}));
+	};
+
+	const deleteSkill = (id: string) => {
+		setCVData((prev) => ({
+			...prev,
+			skills: prev.skills.filter((skill) => skill.id !== id),
+		}));
+	};
+
 	return (
 		<CVContext.Provider
 			value={{
@@ -124,6 +147,8 @@ export const CVProvider = ({ children }: { children: ReactNode }) => {
 				addEducation,
 				updateEducation,
 				deleteEducation,
+				addSkill,
+				deleteSkill,
 			}}
 		>
 			{children}

@@ -2,12 +2,12 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
-  Image,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Image,
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { InstitutionalColors } from "../constants/theme";
 import { useCVContext } from "../context/CVContext";
@@ -33,6 +33,11 @@ export default function HomeScreen() {
          title: "EDUCACION",
          icon: "school",
          onPress: () => router.push("/education"),
+      },
+      {
+         title: "HABILIDADES",
+         icon: "psychology",
+         onPress: () => router.push("/skills"),
       },
       {
          title: "VISTA PREVIA",

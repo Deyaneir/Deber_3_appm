@@ -41,6 +41,12 @@ export default function RootLayout() {
             title: "Educación",
           }}
           />
+        <Stack.Screen
+          name="skills"
+          options={{
+            title: "Habilidades",
+          }}
+        />
         <Stack.Screen 
           name="preview" 
           options={{
